@@ -1,0 +1,117 @@
+// ============================================================
+// Assignment 8 - MongoDB Shell (mongosh) Solutions
+// Run "mongosh" in a terminal, then paste/run these commands.
+// ============================================================
+
+use assignment8_db;
+
+// 1. Explicit collection "books" with a validation rule (non-empty title)
+db.createCollection("books", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["title"],
+      properties: {
+        title: {
+          bsonType: "string",
+          minLength: 1,
+          description: "title is required and must be a non-empty string"
+        }
+      }
+    }
+  }
+});
+
+// 2. Implicit collection "authors" - created automatically by inserting into it
+db.authors.insertOne({ name: "Author1", nationality: "British" });
+
+// 3. Capped collection "logs" with a 1MB size limit
+db.createCollection("logs", { capped: true, size: 1048576 });
+
+// 4. Index on books.title
+db.books.createIndex({ title: 1 });
+// -> returns "title_1"
+
+// 5. Insert one document into books
+db.books.insertOne({
+  title: "Book1",
+  author: "Ali",
+  year: 1937,
+  genres: ["Fantasy", "Adventure"]
+});
+
+// 6. Insert multiple documents into books (at least 3)
+db.books.insertMany([
+  { title: "Future", author: "George Orwell", year: 2020, genres: ["Science Fiction"] },
+  { title: "To Kill a Mockingbird", author: "Harper Lee", year: 1960, genres: ["Classic", "Fiction"] },
+  { title: "Brave New World", author: "Aldous Huxley", year: 2006, genres: ["Dystopian", "Science Fiction"] }
+]);
+
+// 7. Insert a new log into logs (book_id references a books._id)
+db.logs.insertOne({
+  book_id: ObjectId("64b5c2d8a123456ef8914"),
+  action: "borrowed"
+});
+
+// 8. Update the book titled "Future" -> change year to 2022
+db.books.updateOne({ title: "Future" }, { $set: { year: 2022 } });
+
+// 9. Find a book with title "Brave New World"
+db.books.findOne({ title: "Brave New World" });
+
+// 10. Find all books published between 1990 and 2010
+db.books.find({ year: { $gte: 1990, $lte: 2010 } });
+
+// 11. Find books where the genre includes "Science Fiction"
+db.books.find({ genres: "Science Fiction" });
+
+// 12. Skip the first two books, limit to the next three, sorted by year descending
+db.books.find().sort({ year: -1 }).skip(2).limit(3);
+
+// 13. Find books where the "year" field is stored as an integer
+db.books.find({ year: { $type: "int" } });
+
+// 14. Find books where genres does NOT include "Horror" or "Science Fiction"
+db.books.find({ genres: { $nin: ["Horror", "Science Fiction"] } });
+
+// 15. Delete all books published before 2000
+db.books.deleteMany({ year: { $lt: 2000 } });
+
+// 16. Aggregation: filter books published after 2000, sort by year descending
+db.books.aggregate([
+  { $match: { year: { $gt: 2000 } } },
+  { $sort: { year: -1 } }
+]);
+
+// 17. Aggregation: books after 2000, only title/author/year fields
+db.books.aggregate([
+  { $match: { year: { $gt: 2000 } } },
+  { $project: { _id: 0, title: 1, author: 1, year: 1 } }
+]);
+
+// 18. Aggregation: break the genres array into separate documents
+db.books.aggregate([
+  { $unwind: "$genres" },
+  { $project: { _id: 0, title: 1, genres: 1 } }
+]);
+
+// 19. Aggregation: join books with logs
+db.logs.aggregate([
+  {
+    $lookup: {
+      from: "books",
+      localField: "book_id",
+      foreignField: "_id",
+      as: "book_details"
+    }
+  },
+  {
+    $project: {
+      _id: 0,
+      action: 1,
+      "book_details.title": 1,
+      "book_details.author": 1,
+      "book_details.year": 1
+    }
+  }
+]);
